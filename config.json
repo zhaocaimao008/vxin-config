@@ -1,0 +1,6 @@
+{
+  "api":     "https://dipsin.com",
+  "socket":  "https://dipsin.com",
+  "cdn":     "https://dipsin.com",
+  "version": "2.0.1"
+}
