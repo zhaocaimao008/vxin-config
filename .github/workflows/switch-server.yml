@@ -1,0 +1,62 @@
+name: 切换服务器 (Switch Server)
+
+# 一键把全端（Web/桌面/安卓/iOS）指向新服务器，无需改任何代码、无需重新打包。
+# 用法：本仓库 → 上方 Actions 标签 → 左侧「切换服务器」→ 右侧 "Run workflow" →
+#       填入新服务器地址 → Run。几分钟内所有已安装的 App 下次启动自动连新服务器。
+on:
+  workflow_dispatch:
+    inputs:
+      api:
+        description: '新服务器地址，例如 https://your-domain.com（不要带结尾斜杠）'
+        required: true
+      socket:
+        description: 'WebSocket 地址（留空=与上面相同，绝大多数情况留空即可）'
+        required: false
+      cdn:
+        description: 'CDN/图片地址（留空=与上面相同）'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 写入 config.json
+        run: |
+          API="${{ github.event.inputs.api }}"
+          SOCKET="${{ github.event.inputs.socket }}"
+          CDN="${{ github.event.inputs.cdn }}"
+          # 去掉结尾斜杠
+          API="${API%/}"; SOCKET="${SOCKET%/}"; CDN="${CDN%/}"
+          # 留空则回退为 API
+          [ -z "$SOCKET" ] && SOCKET="$API"
+          [ -z "$CDN" ] && CDN="$API"
+          VER="$(date -u +%Y.%m.%d.%H%M)"
+          cat > config.json <<JSON
+          {
+            "api":     "$API",
+            "socket":  "$SOCKET",
+            "cdn":     "$CDN",
+            "version": "$VER"
+          }
+          JSON
+          echo "===== 新的 config.json ====="
+          cat config.json
+
+      - name: 提交并推送
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add config.json
+          git commit -m "切换服务器 -> ${{ github.event.inputs.api }}" || { echo "地址未变化，无需提交"; exit 0; }
+          git push
+
+      - name: 立即刷新 jsDelivr CDN 缓存
+        run: |
+          curl -s "https://purge.jsdelivr.net/gh/zhaocaimao008/vxin-config@main/config.json" || true
+          echo ""
+          echo "✅ 已切换。所有端下次启动会自动连到新服务器；若想立刻验证，重启 App 即可。"
